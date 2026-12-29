@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ご相談から成功まで</title>
+<meta name="claude:search" content="スクロールで再生される3Dアニメーション。スーツの白くまのお客様と、制作者の白くまが、ご相談から納品・成功までの10ステップを一本の物語として演じる。自動再生とチャプター移動つき。A scroll-driven 3D animated story of two white bears showing a freelance project workflow, like an interactive short film.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#79c9f0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="film" aria-hidden="true"></canvas>
+
+<main id="story">
+  <section id="hero">
+    <h1 data-t="hero">ご相談から、<br>成功まで。</h1>
+    <p data-t="lead">はじめてのご依頼でも大丈夫。<br>制作の流れを、くまと一緒に<br class="s">たどってみましょう。</p>
+    <div id="load"><span data-t="load">準備しています</span><i><b></b></i></div>
+    <p id="hint"><svg viewBox="0 0 24 34" aria-hidden="true"><rect x="2" y="2" width="20" height="30" rx="10"/><line x1="12" y1="9" x2="12" y2="14"/></svg><span data-t="hint">スクロールで物語がはじまります</span></p>
+    <div id="calm"><span data-t="calm">端末の設定に合わせて、<br>動きを控えて表示しています。</span><br><button id="move" data-t="move" type="button">動きをつけて見る</button></div>
+  </section>
+
+  <h2 id="step" aria-live="polite"><b></b><span></span></h2>
+  <div id="sayC" class="say c" aria-hidden="true"><p></p></div>
+  <div id="sayM" class="say m" aria-hidden="true"><p></p></div>
+  <div id="glad" data-t="glad" aria-hidden="true">嬉しい！</div>
+
+  <section id="end" class="tail">
+    <h2 data-t="end">次は、<br>あなたの番です。</h2>
+    <p data-t="endLead">まずはお気軽にご相談ください。</p>
+    <a id="contact" data-t="contact" target="_blank" rel="noopener" hidden>相談する</a>
+    <button id="again" data-t="again" type="button">もう一度見る</button>
+  </section>
+
+  <div id="script" class="sr"><h2 data-t="flow">制作の流れ</h2><ol></ol></div>
+</main>
+
+<div id="lang" role="group" aria-label="言語 / Language">
+  <button type="button" data-lang="ja" lang="ja" aria-pressed="true">日本語</button>
+  <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
+</div>
+<nav id="rail" data-label="chapters" aria-label="チャプター">
+  <button id="play" type="button" aria-label="自動再生" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/><path class="stop" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+  <ol></ol>
+</nav>
+<div id="wipe" aria-hidden="true"></div>
+<div id="track"></div>
+<noscript><p style="position:relative;z-index:9;padding:24px"><img src="assets/line_banner.png" alt="ご相談から成功・喜びまでの10ステップ" style="max-width:100%"><br><span lang="en">From inquiry to success in 10 steps. Please enable JavaScript to view this story in English.</span></p></noscript>
+
+<script src="js/story.js"></script>
+<script src="js/lang.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/bear.js"></script>
+<script src="js/props.js"></script>
+<script src="js/director.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
