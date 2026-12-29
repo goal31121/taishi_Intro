@@ -16,6 +16,7 @@
     document.documentElement.lang = S.lang; document.title = S.word('doc');
     document.querySelectorAll('[data-t]').forEach((e) => { e.innerHTML = S.word(e.dataset.t); });
     document.querySelectorAll('[data-label]').forEach((e) => e.setAttribute('aria-label', S.word(e.dataset.label)));
+    document.querySelectorAll('a[data-go]').forEach((a) => { a.href = `${a.dataset.go}?lang=${S.lang}`; }); /* the other page opens in the same language */
     buttons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
   }
   S.setLang = (l) => {

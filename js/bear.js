@@ -133,6 +133,13 @@
     press: { L: typing, R: arm('point', [0.62, 1.1, 0.5], [0.04, 0.96, 0.28], [-0.25, -0.2, 0.94], [0.7, -0.7, -0.1]), body: [-0.06, 0, 0], head: [-0.06, 0, 0.08] },
     gasp: both(arm('spread', [0.62, 0.92, 0.46], [0.12, 0.97, 0.2], [-0.28, 0, 0.96], [0.75, -0.65, -0.1]), { body: [-0.1, 0, 0], head: [-0.08, 0, 0] }),
   };
+  /* career page: raise a hand to present, draw it back to the chest, push outwards. The side is the bear's hand as seen on screen */
+  [['L', -1], ['R', 1]].forEach(([k, s]) => {
+    const one = (a, o) => ({ L: hang, R: hang, [k]: a, ...o });
+    POSE['raise' + k] = one(arm('open', [0.8, 1.2, 0.4], [0.5, 0.85, 0.14], [-0.12, 0.1, 0.98], [0.75, -0.65, -0.2]), { body: [-0.03, 0, -0.03 * s], head: [-0.03, 0, -0.05 * s] });
+    POSE['ready' + k] = one(arm('flat', [0.5, 0.98, 0.56], [0.05, 0.98, 0.18], [0.9, -0.05, 0.42], [0.7, -0.7, -0.2]), { body: [0.02, -0.16 * s, 0.07 * s], head: [0.03, 0, 0.03 * s] });
+    POSE['push' + k] = one(arm('spread', [0.94, 1.1, 0.4], [0.42, 0.9, 0.1], [0.5, -0.12, 0.86], [0.4, -0.9, -0.2]), { body: [0.03, 0.14 * s, -0.13 * s], head: [0.02, 0, -0.05 * s] });
+  });
   const Z3 = [0, 0, 0], PIVOT = 0.42, mt = new T3.Matrix4(), qa = new T3.Quaternion(), qb = new T3.Quaternion(), t0 = new T3.Vector3(), t1 = new T3.Vector3(), t2 = new T3.Vector3(), t3 = new T3.Vector3(), E1 = new T3.Vector3(), Fw = new T3.Vector3(), Hg = new T3.Vector3();
   /* the shoulder lifts and follows a little when the arm goes up or forward */
   const shoulder = (w, o) => { const k = smooth(seg(w.y, 0.95, 1.35)); return o.set(0.31 + 0.04 * k, 1.0 + 0.06 * k, 0.02 + 0.05 * smooth(seg(w.z, 0.2, 0.6))); };

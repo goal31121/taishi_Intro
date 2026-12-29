@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>経歴紹介</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#79c9f0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/career.css">
+</head>
+<body>
+<canvas id="film" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<main id="story">
+  <div id="load"><span data-t="load">準備しています</span><i><b></b></i></div>
+  <div id="card" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><em data-t="sample">サンプル</em></div><div class="body"><h2></h2><p class="role"></p><p class="period"></p><p class="text"></p></div></div>
+  <div id="says" class="say m" aria-hidden="true"><p></p></div>
+  <section id="script" class="sr"><h1 data-t="heading">経歴紹介</h1><ol></ol><p></p></section>
+</main>
+
+<a id="about" href="index.html" data-go="index.html" data-t="about">制作の流れ</a>
+<div id="lang" role="group" aria-label="言語 / Language">
+  <button type="button" data-lang="ja" lang="ja" aria-pressed="true">日本語</button>
+  <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
+</div>
+<nav id="rail" data-label="jobs" aria-label="会社">
+  <button id="play" type="button" aria-label="再生"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/><path class="stop" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg></button>
+  <ol></ol>
+  <button id="next" type="button" data-t="next">次へ</button>
+  <button id="again" type="button" data-t="again">もう一度見る</button>
+</nav>
+<div id="wipe" aria-hidden="true"></div>
+<noscript><p style="position:relative;z-index:9;padding:24px">このページを見るには JavaScript を有効にしてください。<br><span lang="en">Please enable JavaScript to view this page.</span></p></noscript>
+
+<script src="js/career-data.js"></script>
+<script src="js/lang.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/bear.js"></script>
+<script src="js/props.js"></script>
+<script src="js/career.js"></script>
+</body>
+</html>

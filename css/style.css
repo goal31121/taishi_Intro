@@ -77,6 +77,10 @@ button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transpar
 #lang button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: #6c6569; font-size: 14px; font-weight: 900; line-height: 1; cursor: pointer; }
 #lang button[aria-pressed="true"] { background: var(--green); color: #fff; }
 
+/* link between the story and the career page */
+#about { position: fixed; z-index: 3; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 900; line-height: 1; text-decoration: none; }
+#about:hover { background: #ffd0d5; }
+
 /* phones and tall windows */
 @media (max-aspect-ratio: 4/5) {
   .calm #hero h1 + p { display: none; }
@@ -93,11 +97,12 @@ button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transpar
   #load { margin-inline: auto; }
   #contact, #again { margin: 1em 5px 0; }
   .say { font-size: clamp(12.5px, 3.55vw, 26px); padding: .6em .8em .66em; }
+  #about { left: 10px; top: auto; bottom: calc(max(2.4vh, 14px, env(safe-area-inset-bottom)) + 66px); padding: 0 14px; }
   #lang { right: 10px; top: auto; bottom: calc(max(2.4vh, 14px, env(safe-area-inset-bottom)) + 66px); }
   #step { top: max(3.4vh, 16px); font-size: clamp(23px, 6.7vw, 52px); }
 }
 @media (max-width: 520px) { #rail { gap: 2px; padding-right: 6px; } #rail li button { width: min(29.5px, 7.6vw); font-size: 13px; } #rail li button b { width: 23px; height: 23px; } }
-@media (max-height: 460px) { #lang { top: 6px; } #lang button { min-height: 28px; padding: 0 10px; font-size: 12px; } .say { font-size: 13px; padding: .4em .9em .45em; line-height: 1.35; } #step { top: 8px; font-size: 20px; } #rail { bottom: 6px; transform: translateX(-50%) scale(.8); transform-origin: 50% 100%; } }
+@media (max-height: 460px) { #lang, #about { top: 6px; } #about { min-height: 36px; font-size: 12px; } #lang button { min-height: 28px; padding: 0 10px; font-size: 12px; } .say { font-size: 13px; padding: .4em .9em .45em; line-height: 1.35; } #step { top: 8px; font-size: 20px; } #rail { bottom: 6px; transform: translateX(-50%) scale(.8); transform-origin: 50% 100%; } }
 
 /* no WebGL: the banner and the script, in plain sight */
 .plain #film, .plain #rail, .plain #track, .plain #load, .plain #hint, .plain #calm, .plain #step, .plain .say, .plain #glad, .plain #end { display: none; }
