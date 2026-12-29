@@ -5,11 +5,19 @@
   const { sin, cos, abs, max, min, PI, tan } = Math, T3 = THREE, root = document.documentElement, JOBS = S.JOBS;
   const say = (o) => (typeof o === 'string' ? o : S.tr(o)), sideOf = (i) => (i % 2 ? 1 : -1);
 
-  /* ---------- timetable: raise -> window opens -> time to read -> push ---------- */
-  const readTime = (j) => { const n = (l) => ['company', 'role', 'text'].reduce((a, k) => a + (typeof j[k] === 'string' ? j[k] : j[k][l]).length, 0); return clamp(2 + max(n('en') / 17, n('ja') / 9), 4.5, 16); };
-  let at = 3.6; const PLAN = JOBS.map((j, i) => { const s = at, open = s + 0.4, push = open + 0.6 + readTime(j); at = push + 1.35; return { i, side: sideOf(i), s, open, push, hit: push + 0.09 }; });
-  const FIN = at, END = FIN + 5, hold = (i) => (i < JOBS.length ? PLAN[i].push - 0.5 : END);
-  const CUES = [{ t: 0, p: 'wave' }, { t: 2.9, p: 'stand', d: 0.6 }];
+  /* ---------- speech: every letter has its own moment. The text and the bear's mouth both read this list ---------- */
+  const CPS = { en: 18, ja: 11 }, inLang = (o, l) => (typeof o === 'string' ? o : o[l]), LANGS = ['en', 'ja'];
+  /* how wide the mouth opens on a letter: wide on vowels, small on consonants, closed on spaces and punctuation */
+  const openness = (c) => (/[\s、。，．,.!?！？・（）()–\-:/’'&]/.test(c) ? 0.02 : /[aeiouyAEIOUY0-9]/.test(c) ? 1 : /[a-z]/i.test(c) ? 0.3 : /[んンっッーmbp]/.test(c) ? 0.25 : /[うくすつぬふむゆるウクスツヌフムユルおこそとのほもよろオコソトノホモヨロ]/.test(c) ? 0.65 : 0.95);
+  const speechOf = (lines, l) => { let t = 0; const list = []; lines.forEach((line, n) => { if (n) t += 0.22; for (const c of line) { list.push({ c, t, d: 1 / CPS[l], o: openness(c) }); t += 1 / CPS[l] + (/[。.!！?？]/.test(c) && !/\d/.test(line[line.indexOf(c) + 1] || '') ? 0.22 : /[、,:]/.test(c) ? 0.1 : 0); } }); return { list, dur: t }; };
+  const both = (f) => Object.fromEntries(LANGS.map((l) => [l, speechOf(f(l), l)])), longest = (sp) => max(...LANGS.map((l) => sp[l].dur));
+  const HI = both((l) => inLang(S.HELLO, l).split('\n')), BYE = both((l) => inLang(S.FINALE, l).split('\n')), TALK = JOBS.map((j) => both((l) => [j.company, j.role, j.period, j.text].map((o) => inLang(o, l))));
+
+  /* ---------- timetable: raise -> window opens -> text is spoken -> a moment to finish reading -> push ---------- */
+  const HI_AT = 0.8, HI_END = HI_AT + longest(HI) + 1.1;
+  let at = HI_END + 0.6; const PLAN = JOBS.map((j, i) => { const s = at, open = s + 0.4, talk = open + 0.5, push = talk + longest(TALK[i]) + 2.6; at = push + 1.35; return { i, side: sideOf(i), s, open, talk, push, hit: push + 0.09 }; });
+  const FIN = at, BYE_AT = FIN + 0.7, BYE_END = BYE_AT + longest(BYE), END = BYE_END + 2.5, hold = (i) => (i < JOBS.length ? PLAN[i].push - 0.5 : END);
+  const CUES = [{ t: 0, p: 'wave' }, { t: HI_END, p: 'stand', d: 0.6 }];
   PLAN.forEach((p) => { const k = p.side < 0 ? 'L' : 'R'; CUES.push({ t: p.s, p: 'raise' + k, d: 0.6 }, { t: p.push - 0.42, p: 'ready' + k, d: 0.4 }, { t: p.push, p: 'push' + k, d: 0.26 }, { t: p.push + 0.7, p: 'stand', d: 0.55 }); });
   CUES.push({ t: FIN, p: 'cheer', d: 0.5 }, { t: FIN + 1.7, p: 'heart', d: 0.6 });
   const jobAt = (t) => { let i = -1; PLAN.forEach((p) => { if (t >= p.s) i = p.i; }); return t >= FIN ? JOBS.length : i; };
@@ -18,7 +26,7 @@
   const card = $('#card'), says = $('#says'), fx = $('#fx'), g2 = fx.getContext('2d');
   $('#rail ol').innerHTML = JOBS.map((_, i) => `<li><button type="button"><b>${i + 1}</b><span></span></button></li>`).join('');
   const rail = [...document.querySelectorAll('#rail li')], el = (tag, text, box) => { const e = document.createElement(tag); e.textContent = text; box.append(e); return e; };
-  let shown = -1, spoken = null, ready = false, playing = false, still = false;
+  let shown = -1, spoken = null, cardText = [], sayText = [], ready = false, playing = false, still = false;
   const playLabel = () => $('#play').setAttribute('aria-label', S.word(playing ? 'pause' : 'play'));
   function words() {
     const ol = $('#script ol'); ol.textContent = '';
@@ -72,14 +80,49 @@
   }
   const px = (x, y, z) => { const v = new T3.Vector3(x, y, z).project(cam); return [(v.x * 0.5 + 0.5) * L.w, (0.5 - v.y * 0.5) * L.h]; };
 
+  /* ---------- letters ---------- */
+  /* words (and a Japanese character with the punctuation that must follow it) stay on one line */
+  const WORD = /\s|[（(]?[A-Za-z0-9][A-Za-z0-9.,%&/’'\-]*[、。）,.:]*|[（(]?.[、。！？ーぁぃぅぇぉっゃゅょァィゥェォッャュョ）),.:]*/gu;
+  function letters(box, lines) {
+    box.textContent = ''; const out = [];
+    lines.forEach((line, n) => { if (n) box.append(document.createElement('br')); (line.match(WORD) || []).forEach((w) => { if (/^\s$/.test(w)) { box.append(' '); out.push({ el: null }); return; } const g = document.createElement('span'); g.className = 'w'; for (const c of w) out.push({ el: el('i', c, g), was: -1 }); box.append(g); }); }); return out;
+  }
+  const measure = (box, list) => { box.style.transform = 'none'; const b = box.getBoundingClientRect(); list.forEach((q) => { if (!q.el) return; const r = q.el.getBoundingClientRect(); q.x = r.left - b.left + r.width / 2; q.y = r.top - b.top + r.height / 2; }); };
+  /* one entrance per speech. u runs 0..1 while a letter arrives; m is the bear's mouth, seen from the letter */
+  const bounce = (u) => (u < 0.55 ? (u / 0.55) ** 2 : 1 - 0.32 * sin(PI * seg(u, 0.55, 1)));
+  const ENTER = {
+    pop: (u) => ({ transform: `scale(${ease.back(u, 3).toFixed(3)})` }),
+    drop: (u, m, n) => ({ transform: `translateY(${((bounce(u) - 1) * 2.2).toFixed(3)}em) rotate(${((1 - u) * (n % 2 ? 28 : -28)).toFixed(1)}deg)` }),
+    flip: (u, m, n, tone) => ({ transform: `perspective(5em) rotateY(${((1 - ease.out(u)) * -270).toFixed(1)}deg)`, background: u < 0.4 ? tone : '' }),
+    glow: (u, m, n, tone) => ({ transform: `scale(${(1 + (1 - ease.out(u)) * 1.7).toFixed(3)})`, filter: `blur(${((1 - u) * 5).toFixed(1)}px)`, textShadow: `0 0 ${(12 * (1 - u)).toFixed(1)}px ${tone}, 0 0 ${(24 * (1 - u)).toFixed(1)}px ${tone}` }),
+    fly: (u, m, n) => { const e = 1 - ease.out(u); return { transform: `translate(${(m[0] * e).toFixed(1)}px,${(m[1] * e - sin(PI * u) * 34).toFixed(1)}px) rotate(${(e * 300 * (n % 2 ? 1 : -1)).toFixed(1)}deg) scale(${(0.4 + 0.6 * u + sin(PI * u) * 0.9).toFixed(3)})` }; },
+    swing: (u, m, n) => ({ transform: `rotate(${(cos(u * PI * 2.5) * (1 - u) * 80).toFixed(1)}deg)`, transformOrigin: '50% -40%' }),
+    rise: (u) => ({ transform: `translateY(${((1 - ease.out(u)) * 1.6).toFixed(3)}em) scaleY(${(0.2 + 0.8 * ease.back(u, 2)).toFixed(3)})` }),
+    rainbow: (u, m, n) => ({ transform: `translateY(${(-sin(PI * u) * 0.9).toFixed(3)}em) scale(${(1 + sin(PI * u) * 0.5).toFixed(3)})`, color: u < 0.92 ? `hsl(${(n * 23) % 360} 85% 52%)` : '' }),
+  };
+  const JOB_FX = ['drop', 'flip', 'glow', 'fly', 'swing', 'rise'], jobFx = (i) => JOB_FX[i % JOB_FX.length], IN = { pop: 0.32, drop: 0.42, flip: 0.42, glow: 0.5, fly: 0.5, swing: 0.55, rise: 0.36, rainbow: 0.6 };
+  const PROPS = ['transform', 'filter', 'textShadow', 'color', 'background', 'transformOrigin'];
+  function type(list, speech, t, fx, mouth, ox, oy, tone) {
+    list.forEach((q, n) => { if (!q.el) return; const u = still ? 1 : seg(t, speech.list[n].t, speech.list[n].t + IN[fx]), state = u <= 0 ? 0 : u >= 1 ? 2 : 1; if (state !== 1 && q.was === state) return; q.was = state; const st = q.el.style; PROPS.forEach((k) => { st[k] = ''; }); st.opacity = state === 0 ? 0 : state === 2 ? 1 : min(1, u * 4); if (state === 1) Object.assign(st, ENTER[fx](u, [mouth[0] - ox - q.x, mouth[1] - oy - q.y], n, tone)); });
+  }
+  /* what is being said right now: [speech, seconds into it] */
+  const talkAt = (T) => { const l = S.lang; if (T < HI_END) return [HI[l], T - HI_AT]; if (T >= FIN) return [BYE[l], T - BYE_AT]; const p = PLAN.find((q) => T >= q.talk && T < q.push - 0.42); return p ? [TALK[p.i][l], T - p.talk] : null; };
+  /* the mouth moves from letter to letter exactly as they appear, and shuts when the text stops */
+  function mouthAt(T) {
+    const a = talkAt(T); if (!a || a[1] < 0) return null; const [sp, t] = a, L2 = sp.list; if (t >= sp.dur) return null;
+    let lo = 0, hi = L2.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (L2[mid].t <= t) lo = mid; else hi = mid - 1; }
+    const q = L2[lo], u = clamp((t - q.t) / q.d); if (t > q.t + q.d) return 0.06; if (S.lang === 'ja') return 0.06 + q.o * 0.94 * sin(PI * u);
+    const prev = lo ? L2[lo - 1].o : 0; return max(0.06, lerp(prev, q.o, smooth(min(1, u * 1.6))));
+  }
+
   /* ---------- job window ---------- */
   function fill(p) {
     if (shown === p.i) return; shown = p.i; const j = JOBS[p.i];
-    card.classList.toggle('sample', !!j.sample); card.style.setProperty('--tone', TONE[p.i % 4]); [['h2', j.company], ['.role', j.role], ['.period', j.period], ['.text', j.text]].forEach(([q, t]) => { card.querySelector(q).textContent = say(t); });
+    card.classList.toggle('sample', !!j.sample); card.style.setProperty('--tone', TONE[p.i % 4]); cardText = [['h2', j.company], ['.role', j.role], ['.period', j.period], ['.text', j.text]].flatMap(([q, t]) => letters(card.querySelector(q), [say(t)]));
     /* long text: shrink a little until the window fits */
     card.style.width = L.cw + 'px'; let fs = clamp(L.w * 0.0135, L.stack ? 16 : 14, 20); do { card.style.setProperty('--fs', fs + 'px'); L.ch = card.offsetHeight; fs -= 0.5; } while (L.ch > L.bottom - L.top && fs >= 11);
     L.cx = L.stack ? (p.side < 0 ? 12 : L.w - 12 - L.cw) : p.side < 0 ? L.w / 2 - L.inner - L.cw : L.w / 2 + L.inner;
-    L.cy = L.stack ? max(L.top, L.bottom - L.ch) : clamp(L.feet - 1.5 * L.ppu - L.ch / 2, L.top, max(L.top, L.bottom - L.ch));
+    L.cy = L.stack ? max(L.top, L.bottom - L.ch) : clamp(L.feet - 1.5 * L.ppu - L.ch / 2, L.top, max(L.top, L.bottom - L.ch)); measure(card, cardText);
   }
   function windows(T) {
     const p = PLAN.find((q) => T >= q.open && T < q.hit + 0.8); if (!p) { card.style.visibility = 'hidden'; return; }
@@ -88,7 +131,7 @@
     card.style.transformOrigin = L.stack ? `${s < 0 ? 62 : 38}% 100%` : `${s < 0 ? 100 : 0}% 60%`;
     card.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(s * k * 24).toFixed(2)}deg) skewX(${(-s * 9 * sin(k * PI)).toFixed(2)}deg) scale(${(max(0.01, a) * (1 - squash) * (1 - 0.25 * k)).toFixed(4)},${(max(0.01, a) * (1 - 0.25 * k)).toFixed(4)})`;
     card.style.opacity = min(1, a * 2) * (1 - smooth(seg(k, 0.55, 1))); card.style.visibility = 'visible';
-    [...card.querySelectorAll('.body > *')].forEach((e, n) => { e.style.opacity = smooth(seg(T, p.open + 0.2 + n * 0.12, p.open + 0.5 + n * 0.12)); });
+    type(cardText, TALK[p.i][S.lang], T >= p.push - 0.42 ? 1e9 : T - p.talk, jobFx(p.i), L.mouth, L.cx, L.cy, TONE[p.i % 4]);
   }
 
   /* ---------- the push: a shock ring, speed lines and bits of the window, all travelling the way it went ---------- */
@@ -103,15 +146,31 @@
       for (let j = 0; j < 16; j++) { const d = rnd(j + 5) * 0.16, k = seg(t, d, d + 0.55); if (k <= 0 || k >= 1) continue; const y = my + (rnd(j + 31) - 0.5) * L.ch * 1.15, from = L.w / 2 + s * L.ppu * (L.stack ? 0.2 : 1.3), far = L.w * (0.5 + rnd(j) * 0.35), a = from + s * far * ease.io(k), b = from + s * far * ease.out(min(1, k * 1.5)); g2.globalAlpha = 0.95 * (1 - k * k); g2.strokeStyle = cols[j % 3 ? 1 : 0]; g2.lineWidth = (2.5 + rnd(j + 9) * 5) * u; g2.beginPath(); g2.moveTo(a, y); g2.lineTo(b, y); g2.stroke(); }
       for (let j = 0; j < 46; j++) { const k = seg(t, rnd(j + 60) * 0.1, 0.85 + rnd(j + 70) * 0.4); if (k <= 0 || k >= 1) continue; const e = ease.out(k), x = lerp(hx, L.cx + L.cw / 2, rnd(j + 80) * 0.7) + s * e * L.w * (0.16 + rnd(j + 90) * 0.5), y = lerp(hy, my, 0.6) + (rnd(j + 100) - 0.5) * L.ch * (0.5 + e * 1.1) + k * k * 130 * u; g2.globalAlpha = 1 - smooth(seg(k, 0.6, 1)); g2.fillStyle = cols[j % 4]; const r = (5 + rnd(j + 110) * 8) * u, q = k * 8 * s + j; if (j % 3) { g2.save(); g2.translate(x, y); g2.rotate(q); g2.scale(1, abs(cos(q * 1.3)) * 0.8 + 0.2); g2.fillRect(-r, -r * 0.65, r * 2, r * 1.3); g2.restore(); } else star(x, y, r * 1.35, q); }
     }
-    if (T > FIN) { const on = smooth(seg(T, FIN, FIN + 0.8)); for (let j = 0; j < 90; j++) { const v = 60 + rnd(j) * 80, y = ((clock * v + rnd(j + 200) * (L.h + 40)) % (L.h + 40)) - 20, x = rnd(j + 300) * L.w + sin(clock * 1.4 + j) * 14, q = clock * 2.4 + j; g2.globalAlpha = on; g2.fillStyle = ['#4b9fe8', '#ffd23f', '#ffffff', '#6cc17c', '#b79be8'][j % 5]; g2.save(); g2.translate(x, y); g2.rotate(q); g2.scale(1, abs(cos(q)) * 0.8 + 0.2); g2.fillRect(-5, -3.5, 10, 7); g2.restore(); } }
-    g2.globalAlpha = 1;
+    if (T > FIN) { const on = smooth(seg(T, FIN, FIN + 0.8)) * (T < BYE_END ? 0.55 : 1); for (let j = 0; j < 90; j++) { const v = 60 + rnd(j) * 80, y = ((clock * v + rnd(j + 200) * (L.h + 40)) % (L.h + 40)) - 20, x = rnd(j + 300) * L.w + sin(clock * 1.4 + j) * 14, q = clock * 2.4 + j; g2.globalAlpha = on; g2.fillStyle = ['#4b9fe8', '#ffd23f', '#ffffff', '#6cc17c', '#b79be8'][j % 5]; g2.save(); g2.translate(x, y); g2.rotate(q); g2.scale(1, abs(cos(q)) * 0.8 + 0.2); g2.fillRect(-5, -3.5, 10, 7); g2.restore(); } }
+    g2.globalAlpha = 1; fx.style.zIndex = T >= BYE_END ? 2 : ''; /* confetti falls behind the finished line */ sparks(T, u);
   }
 
   function speech(T) {
-    const fin = T >= FIN, o = fin ? S.FINALE : S.HELLO, k = fin ? pop(T, FIN + 0.5) : pop(T, 0.5, 2.9); if (k < 0.01) { says.style.visibility = 'hidden'; return; }
-    if (spoken !== o) { spoken = o; const p = says.firstElementChild; p.textContent = ''; say(o).split('\n').forEach((line, j) => { if (j) p.append(document.createElement('br')); for (const ch of line) el('i', ch, p); }); L.sw = says.offsetWidth; L.sh = says.offsetHeight; }
-    const n = still ? 999 : (T - (fin ? FIN + 0.6 : 0.6)) * (S.lang === 'ja' ? 16 : 30); says.querySelectorAll('i').forEach((e, j) => e.classList.toggle('y', j < n));
-    says.style.transformOrigin = '50% 110%'; says.style.transform = `translate(${((L.w - L.sw) / 2).toFixed(1)}px,${max(8, L.head - L.sh - L.ppu * (fin ? 0.3 : 0.12)).toFixed(1)}px) scale(${k.toFixed(4)})`; says.style.visibility = 'visible';
+    const fin = T >= FIN, o = fin ? S.FINALE : S.HELLO, k = fin ? pop(T, BYE_AT - 0.35) : pop(T, HI_AT - 0.4, HI_END - 0.3); if (k < 0.01) { says.style.visibility = 'hidden'; return; }
+    if (spoken !== o) { spoken = o; sayText = letters(says.firstElementChild, say(o).split('\n')); L.sw = says.offsetWidth; L.sh = says.offsetHeight; measure(says, sayText); }
+    L.sx = (L.w - L.sw) / 2; L.sy = max(8, L.head - L.sh - L.ppu * (fin ? 0.3 : 0.12)); type(sayText, (fin ? BYE : HI)[S.lang], T - (fin ? BYE_AT : HI_AT), fin ? 'rainbow' : 'pop', L.mouth, L.sx, L.sy, '#f58d9b');
+    says.style.transformOrigin = '50% 110%'; says.style.transform = `translate(${L.sx.toFixed(1)}px,${L.sy.toFixed(1)}px) scale(${k.toFixed(4)})`; says.style.visibility = 'visible';
+  }
+
+  /* little sparks around each letter as it arrives; every entrance has its own kind */
+  function sparks(T, u) {
+    const p = PLAN.find((q) => T >= q.talk && T < q.push - 0.42), bubble = T < HI_END || T >= FIN; if (!p && !bubble) return;
+    const fin = T >= FIN, kind = p ? jobFx(p.i) : fin ? 'rainbow' : 'pop', list = p ? cardText : sayText, sp = p ? TALK[p.i][S.lang] : (fin ? BYE : HI)[S.lang], t = T - (p ? p.talk : fin ? BYE_AT : HI_AT), ox = p ? L.cx : L.sx, oy = p ? L.cy : L.sy, tone = p ? TONE[p.i % 4] : '#f58d9b', fs = p ? parseFloat(card.style.getPropertyValue('--fs')) : 18, late = kind === 'drop' ? 0.2 : 0;
+    list.forEach((q, n) => {
+      if (!q.el || q.x === undefined) return; const k = (t - sp.list[n].t - late) / 0.6; if (k <= 0 || k >= 1) return; const x = ox + q.x, y = oy + q.y, e = ease.out(k), r1 = rnd(n + 11), r2 = rnd(n + 57), out = (r1 - 0.5) * 2; g2.globalAlpha = (1 - k) * 0.95; g2.fillStyle = g2.strokeStyle = tone; g2.lineWidth = 2;
+      if (kind === 'drop') [-1, 1].forEach((d) => { g2.beginPath(); g2.arc(x + d * e * fs * (0.7 + r1), y + fs * 0.6 - sin(PI * k) * fs * 0.5 * r2, fs * 0.17 * (1 - k * 0.6), 0, 7); g2.fill(); });
+      else if (kind === 'flip') { if (n % 4) return; const r = fs * (0.25 + e * 0.5); g2.save(); g2.translate(x, y - fs * 0.6 - e * fs * 1.1); g2.rotate(e * 1.6 * (out > 0 ? 1 : -1)); g2.strokeStyle = '#e09a00'; g2.strokeRect(-r / 2, -r / 2, r, r); g2.restore(); }
+      else if (kind === 'glow') star(x + out * e * fs * 1.7, y + (r2 - 0.5) * 2 * e * fs * 1.6, fs * (0.15 + 0.42 * sin(PI * k)), k * 2);
+      else if (kind === 'fly') for (let j = 0; j < 4; j++) { const a = 1 - ease.out(clamp(k * 1.2 - j * 0.07)); if (a <= 0.01) continue; g2.globalAlpha = 0.7 * (1 - k) * (1 - j / 5); g2.beginPath(); g2.arc(x + (L.mouth[0] - x) * a, y + (L.mouth[1] - y) * a - sin(PI * k) * 34, fs * 0.2 * (1 - j / 6), 0, 7); g2.fill(); }
+      else if (kind === 'swing') { g2.beginPath(); g2.arc(x, y - fs * 0.6, fs * (0.5 + e), PI * 0.25, PI * 0.75); g2.stroke(); }
+      else if (kind === 'rise' || kind === 'pop') { g2.beginPath(); g2.arc(x + out * fs * 0.8, y - e * fs * (1 + r2 * 1.4), fs * (0.1 + 0.22 * r1) * (1 + k), 0, 7); g2.stroke(); }
+      else { g2.fillStyle = `hsl(${(n * 23) % 360} 90% 60%)`; const a = r1 * PI * 2; [0, 2.1, 4.2].forEach((d) => star(x + cos(a + d) * e * fs * 2.6, y + sin(a + d) * e * fs * 2.2, fs * 0.3 * (1 - k * 0.5), k * 3)); }
+    }); g2.globalAlpha = 1;
   }
 
   /* ---------- one frame ---------- */
@@ -120,14 +179,14 @@
     W.ground.material.color.copy(mix(0)); W.disc.color.copy(c1).lerp(col('#ffffff'), 0.62); W.rim.color.copy(c1).lerp(col('#ffffff'), 0.25); U.a.value.copy(mix(1)); W.hill.color.copy(W.ground.material.color).lerp(c1, 0.35); S.shared.rim.value.copy(c1); S.shared.rimK.value = 0.1; U.b.value.copy(mix(2));
     W.clouds.forEach((m) => { m.position.x = m.userData.x + sin(clock * 0.12 + m.userData.s * 9) * 0.8; });
     const b = W.bear, s = p ? p.side : 0, look = p ? smooth(seg(T, p.s, p.s + 0.4)) * (1 - smooth(seg(T, p.push + 0.8, p.push + 1.2))) : 0, glance = p ? 0.5 + 0.5 * fade(T, p.push - 0.5, p.push + 1, 0.2) + 0.25 * sin((T - p.s) * 1.1) : 0;
-    b.pose(CUES, T); const reachUp = p && L.stack ? fade(T, p.push - 0.05, p.push + 0.9, 0.2) * 0.3 : 0, lift = { d: [0, reachUp, 0] };
-    const bl = (clock + 0.7) % 3.9, blink = bl < 0.14 ? sin((bl / 0.14) * PI) : 0, talking = (T > 0.6 && T < 2.4) || (p && T > p.open && T < p.open + 1.8) || (T > FIN + 0.6 && T < FIN + 2.2), effort = p ? fade(T, p.push - 0.35, p.push + 0.35, 0.12) : 0;
+    b.pose(CUES, T); const reachUp = p && L.stack ? fade(T, p.push - 0.05, p.push + 0.9, 0.2) * 0.3 : 0, lift = { d: [0, reachUp, 0], wag: still ? 0 : sin(T * 2.6) * 0.13 * look * (1 - (p ? smooth(seg(T, p.push - 0.6, p.push - 0.4)) : 0)) };
+    const bl = (clock + 0.7) % 3.9, blink = bl < 0.14 ? sin((bl / 0.14) * PI) : 0, lips = mouthAt(T), effort = p ? fade(T, p.push - 0.35, p.push + 0.35, 0.12) : 0;
     let hop = 0; if (T > FIN && !still) [0.1, 0.65, 1.2].forEach((t) => { const q = seg(T, FIN + t, FIN + t + 0.5); hop += 0.32 * 4 * q * (1 - q); });
-    b.apply({ x: 0, y: 0.14 + hop, z: 0, yaw: s * look * 0.12, squash: 1 + sin(clock * 2.1) * 0.006, look: [s * look * 0.42 * glance, T > FIN ? 0 : -0.05 * look], tilt: sin(clock * 0.9) * 0.018, eyes: T > FIN + 0.4 ? 'smile' : effort > 0.5 ? 'squint' : 'open', blink, mouth: still ? 0.6 : talking ? 0.3 + 0.7 * abs(sin(T * 10)) : 0.55 + effort * 0.45, brow: effort * 0.25, browY: 0.01, air: hop, clock, L: s < 0 ? lift : {}, R: s > 0 ? lift : {} });
+    b.apply({ x: 0, y: 0.14 + hop, z: 0, yaw: s * look * 0.12, squash: 1 + sin(clock * 2.1) * 0.006, look: [s * look * 0.42 * glance, T > FIN ? 0 : -0.05 * look], tilt: sin(clock * 0.9) * 0.018, eyes: T > FIN + 0.4 ? 'smile' : effort > 0.5 ? 'squint' : 'open', blink, mouth: still ? 0.6 : lips !== null ? lips : T >= BYE_END ? 0.75 : max(0.06, effort), brow: effort * 0.25, browY: 0.01, air: hop, clock, L: s < 0 ? lift : {}, R: s > 0 ? lift : {} });
     const hv = pop(T, FIN + 1.9); W.heart.visible = hv > 0.01; W.heart.scale.setScalar(max(0.001, hv * (1 + 0.03 * max(0, sin(clock * 4.6))) * 0.92));
     const jolt = p && !still ? fade(T, p.hit, p.hit + 0.35, 0.1) : 0; cam.position.x = -s * jolt * 0.05 + sin(T * 70) * jolt * 0.02;
-    R.render(scene, cam); windows(T); effects(T, clock); speech(T);
-    root.classList.toggle('over', T > FIN + 3 || (still && T >= FIN)); $('#next').disabled = T >= FIN;
+    R.render(scene, cam); L.mouth = [L.w / 2 + s * look * L.ppu * 0.12, L.feet - 1.42 * L.ppu]; windows(T); speech(T); effects(T, clock);
+    root.classList.toggle('over', T > BYE_END + 0.6 || (still && T >= FIN)); $('#next').disabled = T >= FIN;
     rail.forEach((li, j) => { li.className = j < i ? 'did' : j === i ? 'now' : ''; li.firstChild.toggleAttribute('aria-current', j === i); });
   }
 
@@ -140,7 +199,7 @@
   /* "next" makes the bear push the window away right now; when paused, it stops again at the next one */
   function next() {
     if (!ready || wipe || T >= FIN) return; const i = jobAt(T); if (still) return jump(hold(i + 1));
-    const wasPlaying = playing && stopAt > END; if (i < 0) { T = max(T, 2.9); } else if (T < PLAN[i].push - 0.42) skip = i;
+    const wasPlaying = playing && stopAt > END; if (i < 0) { T = max(T, HI_END); } else if (T < PLAN[i].push - 0.42) skip = i;
     run(wasPlaying ? 1e9 : hold(i + 1));
   }
   $('#next').onclick = next; card.onclick = next;
@@ -172,5 +231,5 @@
     if (!ask.has('hold')) { if (!still) run(); requestAnimationFrame((t) => { last = t; tick(t); }); }
   })();
   /* for checking single frames: open ?hold and call Story.seek(seconds) */
-  S.plan = { PLAN, FIN, END }; S.now = () => ({ T, playing }); S.seek = (t) => { T = clock = t; draw(t, t); };
+  S.plan = { PLAN, FIN, END, HI_AT, HI_END, BYE_AT, BYE_END, TALK }; S.mouthAt = mouthAt; S.now = () => ({ T, playing }); S.seek = (t) => { T = clock = t; draw(t, t); };
 })();
